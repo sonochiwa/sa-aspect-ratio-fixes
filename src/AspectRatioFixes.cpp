@@ -104,6 +104,7 @@ DWORD WINAPI PluginThread(LPVOID parameter) {
 
     if (!geometry::IsSupportedExecutable()) {
         logging::Write("unsupported executable, nothing was patched");
+        logging::Disable();
         return 0;
     }
 
@@ -118,6 +119,7 @@ DWORD WINAPI PluginThread(LPVOID parameter) {
 
     if (resolution.width == 0) {
         logging::Write("gave up waiting for RsGlobal to report a resolution");
+        logging::Disable();
         return 0;
     }
 

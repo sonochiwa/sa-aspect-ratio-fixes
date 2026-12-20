@@ -4,45 +4,46 @@
 #include <cstdio>
 #include <cstring>
 
+#include "absolute_file.h"
+
 namespace logging {
 namespace {
 
-char g_path[MAX_PATH] = {};
-bool g_enabled = false;
+// Only the plugin worker owns this handle. Keep path lookups out of the
+// individual writes between patch operations during SA-MP startup.
+HANDLE g_file = INVALID_HANDLE_VALUE;
 
 }  // namespace
 
 void Enable(HMODULE module) {
-    const DWORD length = GetModuleFileNameA(module, g_path, MAX_PATH);
+    Disable();
+    char path[MAX_PATH] = {};
+    const DWORD length = GetModuleFileNameA(module, path, MAX_PATH);
     if (length == 0 || length >= MAX_PATH)
         return;
 
-    char* dot = std::strrchr(g_path, '.');
+    char* dot = std::strrchr(path, '.');
     if (!dot)
         return;
 
-    const size_t used = static_cast<size_t>(dot - g_path);
+    const size_t used = static_cast<size_t>(dot - path);
     if (used + 5 > MAX_PATH)
         return;
 
     std::memcpy(dot, ".log", 5);
 
-    const HANDLE file = CreateFileA(g_path, GENERIC_WRITE, FILE_SHARE_READ,
-                                    nullptr, CREATE_ALWAYS,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return;
-
-    CloseHandle(file);
-    g_enabled = true;
+    g_file = files::CreateBesideModule(path, FILE_SHARE_READ, CREATE_ALWAYS);
 }
 
 void Disable() {
-    g_enabled = false;
+    if (g_file != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_file);
+        g_file = INVALID_HANDLE_VALUE;
+    }
 }
 
 void Write(const char* format, ...) {
-    if (!g_enabled)
+    if (g_file == INVALID_HANDLE_VALUE)
         return;
 
     char line[512] = {};
@@ -50,20 +51,13 @@ void Write(const char* format, ...) {
     va_start(arguments, format);
     const int length = std::vsnprintf(line, sizeof(line) - 2, format, arguments);
     va_end(arguments);
-    if (length <= 0)
+    if (length <= 0 || static_cast<size_t>(length) >= sizeof(line) - 2)
         return;
 
     std::memcpy(line + length, "\r\n", 2);
 
-    const HANDLE file = CreateFileA(g_path, FILE_APPEND_DATA, FILE_SHARE_READ,
-                                    nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return;
-
     DWORD written = 0;
-    WriteFile(file, line, static_cast<DWORD>(length) + 2, &written, nullptr);
-    CloseHandle(file);
+    WriteFile(g_file, line, static_cast<DWORD>(length) + 2, &written, nullptr);
 }
 
 }  // namespace logging

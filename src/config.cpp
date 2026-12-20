@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "absolute_file.h"
 #include "resource.h"
 
 namespace config {
@@ -189,8 +190,7 @@ void CreateDefault(HMODULE module, const char* path) {
     if (!data || size == 0)
         return;
 
-    const HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE file = files::CreateBesideModule(path, 0, CREATE_NEW);
     if (file == INVALID_HANDLE_VALUE)
         return;
 
