@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1
+
+- Fixed missing log and default INI files when Mod Loader 0.3.10 loads the
+  plugin from a mod folder.
+- Open the log once when logging starts instead of reopening it for every
+  line during startup, including in SA-MP.
+- Discard oversized log messages safely.
+
 ## 1.6.0
 
 - Fixed a crash when a script that hides the radar, such as the cinematic
